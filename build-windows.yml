@@ -1,0 +1,38 @@
+name: Build Datamosh (Windows x64)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:   # lets you press "Run workflow" manually on the Actions tab
+
+jobs:
+  build:
+    runs-on: windows-latest   # Windows Server with Visual Studio 2022 (toolset v143)
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@v4
+
+      - name: Get the Resolume FFGL SDK
+        shell: pwsh
+        run: git clone --depth 1 https://github.com/resolume/ffgl.git ffgl-sdk
+
+      - name: Drop the plugin into the SDK
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ffgl-sdk/source/plugins/Datamosh | Out-Null
+          Copy-Item FFGLDatamosh.h, FFGLDatamosh.cpp ffgl-sdk/source/plugins/Datamosh/
+          Copy-Item windows/Datamosh.vcxproj ffgl-sdk/build/windows/
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build (Release | x64)
+        shell: pwsh
+        run: msbuild ffgl-sdk/build/windows/Datamosh.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Upload the DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: Datamosh-windows-x64
+          path: ffgl-sdk/binaries/x64/Release/Datamosh.dll
+          if-no-files-found: error
